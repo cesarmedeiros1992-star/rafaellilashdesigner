@@ -1,26 +1,65 @@
 @import "tailwindcss";
 
+/*
+ * Identidade visual: nude, rosé e off-white com detalhes em dourado.
+ * As cores principais vêm das configurações do studio (painel ADM) e são
+ * injetadas como variáveis CSS no layout raiz; os valores abaixo são o padrão.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --brand-primary: #b76e79;    /* rosé */
+  --brand-accent: #c9a15b;     /* dourado */
+  --brand-bg: #fbf7f4;         /* off-white */
+  --brand-surface: #f3e7e1;    /* nude claro */
+  --brand-text: #2b2024;       /* quase preto, quente */
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-brand: var(--brand-primary);
+  --color-gold: var(--brand-accent);
+  --color-cream: var(--brand-bg);
+  --color-nude: var(--brand-surface);
+  --color-ink: var(--brand-text);
+  --color-nude-dark: #e6d3c9;
+  --color-rose-deep: #8f4c57;
+  --font-serif: var(--font-bodoni), "Bodoni Moda", Georgia, serif;
+  --font-sans: var(--font-inter), "Inter", system-ui, -apple-system, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--brand-bg);
+  color: var(--brand-text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-serif);
+  letter-spacing: -0.01em;
+}
+
+/* Foco visível e acessível em todos os elementos interativos */
+:focus-visible {
+  outline: 2px solid var(--brand-accent);
+  outline-offset: 2px;
+}
+
+/* Texto rico (cuidados, políticas) */
+.prose-lash h1 { font-size: 2rem; margin: 0 0 1rem; }
+.prose-lash h2 { font-size: 1.5rem; margin: 1.75rem 0 0.5rem; }
+.prose-lash p { margin: 0.5rem 0; line-height: 1.7; }
+.prose-lash ul, .prose-lash ol { margin: 0.5rem 0 0.5rem 1.25rem; line-height: 1.7; }
+.prose-lash ul { list-style: disc; }
+.prose-lash ol { list-style: decimal; }
+.prose-lash li::marker { color: var(--brand-primary); }
+.prose-lash strong { font-weight: 600; }
+
+/* Linha do tempo da agenda */
+.agenda-grid { background-image: linear-gradient(to bottom, rgb(0 0 0 / 0.06) 1px, transparent 1px); }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
 }

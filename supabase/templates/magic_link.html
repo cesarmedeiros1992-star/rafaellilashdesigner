@@ -1,0 +1,11 @@
+<!-- Supabase → Authentication → Emails → "Magic Link" (e também "Confirm signup").
+     Assunto sugerido: "Seu código de acesso — Rafaelli Ribeiro Lash" -->
+<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;color:#2B2024">
+  <h2 style="font-family:Georgia,serif;color:#8F4C57;font-weight:normal">Rafaelli Ribeiro Lash Designer</h2>
+  <p>Seu código de acesso é:</p>
+  <p style="font-size:32px;letter-spacing:8px;font-weight:bold;margin:16px 0">{{ .Token }}</p>
+  <p>Ou toque no botão para entrar direto:</p>
+  <p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email"
+        style="display:inline-block;background:#B76E79;color:#fff;padding:12px 24px;border-radius:999px;text-decoration:none">Entrar</a></p>
+  <p style="font-size:12px;color:#888">O código vale por 1 hora. Se não foi você, ignore este e-mail.</p>
+</div>
