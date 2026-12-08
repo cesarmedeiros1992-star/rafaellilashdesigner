@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Menu } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { AdminBottomNav, AdminSidebar, ADMIN_NAV } from "@/components/admin/nav";
+import { AdminBottomNav, AdminSidebar } from "@/components/admin/nav";
+import { ADMIN_NAV } from "@/components/admin/nav-items";
 
 export const metadata: Metadata = { title: { default: "Painel", template: "%s · Painel" }, robots: { index: false } };
 
