@@ -8,10 +8,10 @@ import { Markdown } from "@/components/ui/markdown";
 export const metadata: Metadata = { title: "Clube de Assinatura" };
 
 const STEPS = [
-  { icon: Crown, title: "Escolha seu plano", text: "Mensalidade fixa, sem surpresas." },
+  { icon: Crown, title: "Escolha seu plano", text: "Mensalidade fixa, assinada aqui mesmo pelo site." },
   { icon: RefreshCw, title: "Sessões todo mês", text: "Os créditos renovam quando a mensalidade é paga." },
   { icon: CalendarCheck, title: "Agende sem sinal", text: "Assinantes têm prioridade e confirmação automática." },
-  { icon: PauseCircle, title: "Flexível", text: "Pausa em viagens ou gestação e troca de plano." },
+  { icon: PauseCircle, title: "Sem fidelidade", text: "Pague no cartão ou Pix e cancele quando quiser, sem multa." },
 ];
 
 export default async function ClubePage() {

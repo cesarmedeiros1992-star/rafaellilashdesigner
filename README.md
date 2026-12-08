@@ -19,8 +19,9 @@ App web (PWA) do estúdio de extensão de cílios: site, agendamento online, fic
 | Painel ADM | Dashboard, agenda (dia/semana/mês, arrastar para remarcar, bloqueios), aprovação em 1 toque, clientes (ficha, tags, anamnese, consentimentos), assinantes (registro manual de pagamento), serviços, financeiro (lançamentos, contas a pagar, despesas fixas, taxas, meta), mensagens (fila de WhatsApp “clique para enviar” e modelos), configurações, auditoria |
 | Banco | Todas as tabelas das fases 1–3, regras de negócio em funções SQL transacionais, RLS em todas as tabelas, trilha de auditoria, rotina diária idempotente |
 
-**Fase 2** (planejada, o banco já suporta): contratação e cobrança recorrente do Clube via Asaas
-(Pix Automático, cartão, boleto) e sinal via Pix automático. **Fase 3**: envio automático de
+**Fase 2** (em andamento): ✅ contratação online do Clube via Asaas — mensal, sem fidelidade e sem
+multa, no cartão (cobrança automática) ou Pix; ativação e renovação automáticas pelo webhook;
+cancelamento pela cliente em Minha conta (vale até o fim do mês pago). Pendente: sinal via Pix automático. **Fase 3**: envio automático de
 WhatsApp por API, estoque, campanhas, fidelidade e cupons.
 
 ## Rodando localmente
@@ -138,23 +139,27 @@ stub mínimo do Supabase (`supabase/tests/00_supabase_stub.sql`), as migrações
 6. **Backup:** o plano Pro do Supabase faz backup diário. No plano gratuito, agende um
    `pg_dump` semanal (ex.: GitHub Action) para um armazenamento privado.
 
-## Pagamentos — Asaas (Fase 2): sandbox → produção
+## Pagamentos — Asaas (Clube de Assinatura)
 
-O banco já tem `charges`, `webhook_events` (idempotência por `provider + event_id`) e a função
-`subscription_payment_confirmed` (idempotente). A rota `/api/webhooks/asaas` está criada e documentada,
-e responde 503 até a Fase 2 ser ativada, para o Asaas reenviar os eventos depois.
+**Como funciona:** a cliente toca em *Quero assinar* → `/clube/assinar/[plano]` (login, CPF, aceite dos
+termos com IP) → o servidor cria cliente e assinatura mensal no Asaas (`CREDIT_CARD` ou `PIX`) e
+redireciona para a página de pagamento do Asaas. O webhook confirma o pagamento e chama
+`subscription_payment_confirmed` (ativa, libera as sessões do mês e lança a receita). Sem fidelidade:
+o cancelamento remove a assinatura no Asaas na hora e a cliente usa o que já pagou até `cancel_at`;
+`finish_scheduled_cancellations()` encerra no dia (pg_cron + `/api/cron/dispatch`).
 
 1. Crie a conta em https://sandbox.asaas.com e gere a chave de API (Integrações → Chave de API).
 2. `ASAAS_API_URL=https://api-sandbox.asaas.com/v3` e `ASAAS_API_KEY=<chave do sandbox>`.
-3. Em Integrações → Webhooks, cadastre `https://SEU-DOMINIO/api/webhooks/asaas` com um token
-   (`ASAAS_WEBHOOK_TOKEN`), eventos de **Cobranças** e **Assinaturas**.
-4. Teste no sandbox: crie assinatura, simule pagamento (Pix/cartão de teste), atraso e estorno.
-5. **Produção:** crie/valide a conta real (documentos do estúdio), gere a chave de produção, troque
-   `ASAAS_API_URL=https://api.asaas.com/v3`, `ASAAS_API_KEY` e recadastre o webhook na conta de produção.
-   Nenhum dado de cartão passa pelo nosso servidor: o checkout é do Asaas.
+3. Gere um token (`openssl rand -hex 32`) e salve em `ASAAS_WEBHOOK_TOKEN`.
+4. Em Integrações → Webhooks, cadastre `https://SEU-DOMINIO/api/webhooks/asaas` com o mesmo token,
+   versão v3, eventos de **Cobranças** e **Assinaturas**, fila sincronizada ligada.
+5. Teste no sandbox: assine um plano, pague com cartão de teste ou "confirmar pagamento" no Pix,
+   confira a assinatura ativa e cancele em Minha conta.
+6. **Produção:** valide a conta real, gere a chave de produção, troque `ASAAS_API_URL=https://api.asaas.com/v3`,
+   `ASAAS_API_KEY` e recadastre o webhook na conta de produção. Nenhum dado de cartão passa pelo nosso servidor.
 
-Enquanto isso (Fase 1), o sinal é por Pix manual (chave nas Configurações) e a ADM confirma ao
-aprovar; mensalidades do Clube podem ser registradas em **Assinantes → Registrar pago**.
+Sem `ASAAS_API_URL`/`ASAAS_API_KEY`, o botão leva ao WhatsApp. Assinaturas combinadas fora do site
+continuam com **Assinantes → Registrar pago**; o sinal dos agendamentos segue por Pix manual.
 
 ## Segurança e LGPD
 

@@ -4,6 +4,8 @@ import { Alert, Badge, Card } from "@/components/ui/kit";
 import { SUBSCRIPTION_STATUS } from "@/lib/status";
 import { brl, fmtIsoDate } from "@/lib/format";
 import { RegisterPayment } from "./register-payment";
+import { CancelSubscriptionButton } from "./cancel-button";
+import { PAYMENT_METHODS } from "@/lib/status";
 
 export const metadata = { title: "Assinantes" };
 
@@ -11,7 +13,7 @@ export default async function AssinantesPage({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const supabase = await createClient();
   let q = supabase.from("subscriptions")
-    .select("id, status, next_billing_date, started_at, client_id, plan_id, profiles(full_name), plans(name, max_subscribers, sessions_per_cycle)")
+    .select("id, status, next_billing_date, started_at, cancel_at, payment_method, gateway_subscription_id, client_id, plan_id, profiles(full_name), plans(name, max_subscribers, sessions_per_cycle)")
     .order("status");
   if (sp.status) q = q.eq("status", sp.status);
   if (sp.plano) q = q.eq("plan_id", sp.plano);
@@ -19,7 +21,7 @@ export default async function AssinantesPage({ searchParams }: { searchParams: P
     q,
     supabase.from("plans").select("id, name, max_subscribers").order("sort_order"),
     supabase.from("session_credits").select("subscription_id, status").gt("expires_at", new Date().toISOString()),
-    supabase.from("charges").select("id, subscription_id, amount_cents, due_date, status").in("status", ["pending", "overdue", "failed"]).order("due_date"),
+    supabase.from("charges").select("id, subscription_id, amount_cents, due_date, status, gateway_charge_id, invoice_url").in("status", ["pending", "overdue", "failed"]).order("due_date"),
   ]);
   const all = subs ?? [];
   const live = (plans ?? []).map((p) => ({ ...p, count: all.filter((s) => s.plan_id === p.id && s.status !== "cancelled").length }));
@@ -30,8 +32,9 @@ export default async function AssinantesPage({ searchParams }: { searchParams: P
     <div className="space-y-4">
       <h1 className="text-3xl font-semibold">Assinantes</h1>
       <Alert tone="info">
-        <strong>Fase 1:</strong> as assinaturas são acompanhadas aqui e os pagamentos podem ser registrados manualmente (Pix/dinheiro). A cobrança recorrente
-        automática (Pix Automático, cartão e boleto via Asaas) entra na Fase 2, com contratação online e gestão completa.
+        A cliente assina pelo site (<strong>cartão</strong> com cobrança automática ou <strong>Pix</strong> mensal, via Asaas), sem fidelidade.
+        Os pagamentos online são confirmados sozinhos e liberam as sessões do mês. Assinaturas combinadas fora do site continuam com
+        <strong> Registrar pago</strong> (Pix/dinheiro).
       </Alert>
       <div className="grid gap-3 sm:grid-cols-3">
         {live.map((p) => (
@@ -54,12 +57,18 @@ export default async function AssinantesPage({ searchParams }: { searchParams: P
             <div key={s.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">
                 <Link href={`/admin/clientes/${s.client_id}`} className="font-medium hover:text-brand">{(s.profiles as unknown as { full_name: string }).full_name}</Link>
-                <p className="text-xs text-ink/60">{plan.name} · desde {fmtIsoDate(s.started_at?.slice(0, 10))} · próxima cobrança {fmtIsoDate(s.next_billing_date)}</p>
+                <p className="text-xs text-ink/60">{plan.name} · desde {fmtIsoDate(s.started_at?.slice(0, 10))}
+                  {s.cancel_at ? <> · <span className="font-medium text-red-700">cancela em {fmtIsoDate(s.cancel_at)}</span></> : <> · próxima cobrança {fmtIsoDate(s.next_billing_date)}</>}
+                  {s.payment_method && <> · {PAYMENT_METHODS[s.payment_method]}</>}</p>
                 {s.status === "active" && available === plan.sessions_per_cycle && <p className="text-xs text-amber-700">Não usou sessões neste ciclo — risco de cancelamento</p>}
               </div>
               <p className="text-sm">{available} disp. · {creditsOf(s.id, "reserved")} agend. · {creditsOf(s.id, "used")} usadas</p>
               <Badge className={SUBSCRIPTION_STATUS[s.status].className}>{SUBSCRIPTION_STATUS[s.status].label}</Badge>
-              {ch && <RegisterPayment chargeId={ch.id} label={`${brl(ch.amount_cents)} · venc. ${fmtIsoDate(ch.due_date)}`} overdue={ch.status !== "pending"} />}
+              {ch && (ch.gateway_charge_id
+                ? <a href={ch.invoice_url ?? "#"} target="_blank" rel="noopener" className={`text-xs font-medium ${ch.status !== "pending" ? "text-red-700" : "text-ink/60"}`}>
+                    {ch.status !== "pending" ? "Em atraso: " : "A vencer: "}{brl(ch.amount_cents)} · {fmtIsoDate(ch.due_date)} (Asaas)</a>
+                : <RegisterPayment chargeId={ch.id} label={`${brl(ch.amount_cents)} · venc. ${fmtIsoDate(ch.due_date)}`} overdue={ch.status !== "pending"} />)}
+              {s.status !== "cancelled" && !s.cancel_at && <CancelSubscriptionButton id={s.id} name={(s.profiles as unknown as { full_name: string }).full_name} />}
             </div>
           );
         })}

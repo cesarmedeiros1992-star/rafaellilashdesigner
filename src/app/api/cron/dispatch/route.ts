@@ -15,6 +15,8 @@ const MAX_ATTEMPTS = 5;
 export async function GET(req: Request) {
   if (!isCronAuthorized(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const db = createAdminClient();
+  // Clube: encerra cancelamentos agendados cujo mês pago terminou (idempotente; também roda no pg_cron)
+  await db.rpc("finish_scheduled_cancellations");
   const { data: items, error } = await db.from("notifications_outbox")
     .select("id, to_address, subject, body, attempts")
     .eq("channel", "email").eq("status", "pending").lte("scheduled_for", new Date().toISOString())

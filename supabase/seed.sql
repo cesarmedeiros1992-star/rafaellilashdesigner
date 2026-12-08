@@ -55,12 +55,12 @@ WhatsApp (41) 99146-7139 · Instagram @lashrafaelliribeiro$t$,
 $t$Declaro que as informações da ficha de anamnese são verdadeiras e completas. Fui informada sobre o procedimento de extensão de cílios, seus cuidados e possíveis reações (como irritação ou alergia à cola) e autorizo sua realização. Comprometo-me a comunicar qualquer mudança no meu estado de saúde antes de cada atendimento.$t$,
 $t$# Termos de adesão ao Clube de Assinatura
 
-1. A assinatura é renovada automaticamente a cada ciclo, na forma de pagamento escolhida.
+1. A assinatura é mensal e renovada automaticamente todo mês, no cartão de crédito ou no Pix.
 2. As sessões do plano são liberadas quando a mensalidade é paga e valem até o fim do ciclo.
 3. Sessões não utilizadas expiram no fim do ciclo, salvo quando o plano permitir acúmulo.
 4. É necessário respeitar o intervalo mínimo entre sessões definido no plano.
 5. Com pagamento em atraso, o uso das sessões fica bloqueado até a regularização. Após 7 dias de atraso a assinatura é suspensa e, após 30 dias, cancelada.
-6. Cancelamento antes da fidelidade mínima gera multa proporcional aos meses restantes.
+6. Não há fidelidade nem multa: a assinatura pode ser cancelada a qualquer momento em Minha conta → Assinatura. As sessões já pagas continuam valendo até o fim do mês em andamento.
 7. A pausa pode ser solicitada por até 60 dias por ano, sujeita a aprovação.
 8. A política de cancelamento de horários vale também para assinantes: cancelamento com menos de 24h consome a sessão.$t$);
 
@@ -136,13 +136,13 @@ insert into public.plans (id, name, slug, description, icon, highlight, price_ce
                           outside_discount_pct, priority_advance_days, removal_every_months, removal_discount_pct, sort_order) values
   ('50000000-0000-0000-0000-000000000001', 'Plano Essencial', 'essencial',
    '1 manutenção por mês para manter seus cílios sempre bonitos.', 'sparkles', false,
-   11900, 14000, 5, 10, 1, 0, 30, 16000, 3, 3, 'proportional', 16000, 0, 20, 5, 30, null, 0, 1),
+   11900, 14000, null, null, 1, 0, 30, 16000, null, 0, 'none', 0, 0, 20, 5, 30, null, 0, 1),
   ('50000000-0000-0000-0000-000000000002', 'Plano Sempre Linda', 'sempre-linda',
    '2 manutenções por mês (a cada ~15 dias): volume impecável o tempo todo.', 'heart', true,
-   17900, 20000, 5, 10, 2, 0, 30, 16000, 3, 3, 'proportional', 16000, 0, 12, 10, 30, 6, 50, 2),
+   17900, 20000, null, null, 2, 0, 30, 16000, null, 0, 'none', 0, 0, 12, 10, 30, 6, 50, 2),
   ('50000000-0000-0000-0000-000000000003', 'Plano Premium', 'premium',
    '2 manutenções + 1 serviço extra por mês (Lash Lifting, Brow Lamination ou Design de Sobrancelha), 15% de desconto nos demais serviços e prioridade na agenda.', 'crown', false,
-   25900, 33000, 5, 10, 2, 1, 20, 0, null, 3, 'proportional', 16000, 1, 12, 15, 45, 4, 100, 3);
+   25900, 33000, null, null, 2, 1, 20, 0, null, 0, 'none', 0, 1, 12, 15, 45, 4, 100, 3);
 
 insert into public.plan_services (plan_id, service_id, credit_type) values
   ('50000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000007', 'maintenance'),

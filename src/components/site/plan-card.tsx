@@ -2,7 +2,7 @@ import clsx from "clsx";
 import { Check, Crown, Heart, Sparkles } from "lucide-react";
 import type { Plan } from "@/lib/types";
 import { brl } from "@/lib/format";
-import { waLink } from "@/lib/whatsapp";
+import Link from "next/link";
 import { buttonClass } from "@/components/ui/kit";
 
 const ICONS = { crown: Crown, heart: Heart, sparkles: Sparkles } as const;
@@ -13,7 +13,7 @@ export function planSavings(p: Pick<Plan, "price_cents" | "compare_price_cents">
   return Math.round(((p.compare_price_cents - p.price_cents) / p.compare_price_cents) * 100);
 }
 
-export function PlanCard({ plan, whatsapp }: { plan: Plan; whatsapp: string | null }) {
+export function PlanCard({ plan }: { plan: Plan; whatsapp?: string | null }) {
   const Icon = ICONS[(plan.icon ?? "crown") as keyof typeof ICONS] ?? Crown;
   const savings = planSavings(plan);
   const extras = (plan.plan_services ?? []).filter((s) => s.credit_type === "extra").map((s) => s.services?.name).filter(Boolean);
@@ -23,7 +23,7 @@ export function PlanCard({ plan, whatsapp }: { plan: Plan; whatsapp: string | nu
     ...(plan.outside_discount_pct > 0 ? [`${plan.outside_discount_pct}% de desconto nos demais serviços`] : []),
     ...(plan.priority_advance_days ? [`Agenda liberada com ${plan.priority_advance_days} dias de antecedência`] : ["Agenda liberada antes das avulsas"]),
     "Sem sinal para agendar suas sessões",
-    ...(plan.min_commitment_months > 0 ? [`Fidelidade de ${plan.min_commitment_months} meses`] : []),
+    "Mensal, sem fidelidade: cancele quando quiser",
   ];
   return (
     <article
@@ -59,15 +59,9 @@ export function PlanCard({ plan, whatsapp }: { plan: Plan; whatsapp: string | nu
           </li>
         ))}
       </ul>
-      {/* Fase 1: contratação pelo WhatsApp. Fase 2: checkout recorrente (Pix Automático/cartão/boleto). */}
-      <a
-        href={waLink(whatsapp, `Oi, Rafaelli! Quero assinar o ${plan.name} 👑`)}
-        target="_blank"
-        rel="noopener"
-        className={buttonClass(plan.highlight ? "gold" : "primary", "lg", "mt-6 w-full")}
-      >
+      <Link href={`/clube/assinar/${plan.slug}`} className={buttonClass(plan.highlight ? "gold" : "primary", "lg", "mt-6 w-full")}>
         Quero assinar
-      </a>
+      </Link>
     </article>
   );
 }

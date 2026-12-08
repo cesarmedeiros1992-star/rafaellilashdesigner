@@ -16,6 +16,8 @@ export interface Profile {
   referral_code: string | null;
   profile_completed_at: string | null;
   deleted_at: string | null;
+  cpf?: string | null;
+  gateway_customer_id?: string | null;
   created_at: string;
 }
 

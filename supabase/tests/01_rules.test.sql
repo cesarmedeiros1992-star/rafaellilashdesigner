@@ -328,4 +328,73 @@ begin
        'SLOT_TAKEN');
 end $$;
 rollback;
+
+\echo '== Clube online: cancelamento sem multa'
+begin;
+do $$
+declare
+  v_sub uuid := (select id from public.subscriptions where client_id = '60000000-0000-0000-0000-000000000001');
+  v_new uuid;
+  v_charge uuid;
+  r jsonb;
+begin
+  perform tests.sys();
+  update public.subscriptions set status = 'active', next_billing_date = public._today() + 10, cancel_at = null where id = v_sub;
+  r := public.schedule_subscription_cancel(v_sub, 'teste', 'client', null);
+  perform tests.ok(r ->> 'status' = 'scheduled', 'ativa: cancelamento agendado para o fim do mês pago');
+  perform tests.ok((select status = 'active' and cancel_at = public._today() + 10 from public.subscriptions where id = v_sub),
+                   'continua ativa até o fim do ciclo');
+  r := public.schedule_subscription_cancel(v_sub, 'de novo', 'client', null);
+  perform tests.ok((select count(*) from public.subscription_events where subscription_id = v_sub and type = 'cancel_scheduled') = 1,
+                   'pedir cancelamento 2x não duplica');
+  perform tests.ok(public.finish_scheduled_cancellations() = 0, 'antes da data nada é encerrado');
+  update public.subscriptions set cancel_at = public._today() where id = v_sub;
+  perform tests.ok(public.finish_scheduled_cancellations() = 1, 'na data o cancelamento é encerrado');
+  perform tests.ok((select status = 'cancelled' from public.subscriptions where id = v_sub), 'assinatura cancelada');
+  perform tests.ok(not exists (select 1 from public.session_credits where subscription_id = v_sub and status = 'available'),
+                   'créditos restantes expiram');
+  perform tests.ok(exists (select 1 from public.notifications_outbox where template_key = 'club_cancelled'
+                           and client_id = '60000000-0000-0000-0000-000000000001'), 'cliente avisada do cancelamento');
+  perform tests.ok(public.finish_scheduled_cancellations() = 0, 'rotina idempotente');
+
+  -- Checkout abandonado: cancela na hora, sem mensagem
+  insert into public.subscriptions (client_id, plan_id, status, gateway_subscription_id)
+  values ('60000000-0000-0000-0000-000000000006', '50000000-0000-0000-0000-000000000001', 'awaiting_payment', 'sub_teste_1')
+  returning id into v_new;
+  insert into public.charges (client_id, subscription_id, kind, gateway_charge_id, amount_cents, due_date)
+  values ('60000000-0000-0000-0000-000000000006', v_new, 'subscription', 'pay_teste_1', 11900, public._today())
+  returning id into v_charge;
+  r := public.schedule_subscription_cancel(v_new, 'Checkout refeito', 'client', null);
+  perform tests.ok(r ->> 'status' = 'cancelled', 'aguardando pagamento: cancela na hora');
+  perform tests.ok((select status = 'cancelled' from public.charges where id = v_charge), 'cobrança em aberto cancelada');
+  perform tests.ok(not exists (select 1 from public.notifications_outbox where template_key = 'club_cancelled'
+                               and client_id = '60000000-0000-0000-0000-000000000006'), 'desistência no checkout não gera mensagem');
+
+  -- Novo checkout + confirmação pelo webhook (sem usuário logado = gateway)
+  insert into public.subscriptions (client_id, plan_id, status, gateway_subscription_id)
+  values ('60000000-0000-0000-0000-000000000006', '50000000-0000-0000-0000-000000000001', 'awaiting_payment', 'sub_teste_2')
+  returning id into v_new;
+  insert into public.charges (client_id, subscription_id, kind, gateway_charge_id, amount_cents, due_date)
+  values ('60000000-0000-0000-0000-000000000006', v_new, 'subscription', 'pay_teste_2', 11900, public._today())
+  returning id into v_charge;
+  r := public.subscription_payment_confirmed(v_charge, now(), 11400, 'gateway_card');
+  perform tests.ok((select status = 'active' and commitment_ends_at = next_billing_date - interval '1 month'
+                    from public.subscriptions where id = v_new) is not null, 'pagamento ativa a assinatura');
+  perform tests.ok((select status from public.subscriptions where id = v_new) = 'active', 'assinatura ativa após o pagamento');
+  perform tests.ok((select count(*) from public.session_credits where subscription_id = v_new and status = 'available') = 1,
+                   'sessões do mês liberadas');
+  perform tests.ok((select fee_cents from public.transactions where charge_id = v_charge) = 500, 'taxa do gateway registrada');
+end $$;
+rollback;
+
+\echo '== Funções do Clube só pelo servidor'
+begin;
+do $$
+begin
+  perform tests.login('60000000-0000-0000-0000-000000000001');
+  perform tests.expect_error(format('select public.schedule_subscription_cancel(%L)',
+       (select id from public.subscriptions limit 1)), 'permission denied');
+  perform tests.expect_error('select public.finish_scheduled_cancellations()', 'permission denied');
+end $$;
+rollback;
 \echo 'fim'
