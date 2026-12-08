@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isCronAuthorized } from "@/lib/cron-auth";
 import { sendEmail } from "@/lib/email/resend";
+import { isPlaceholderEmail } from "@/lib/client-email";
 
 const BATCH = 50;
 const MAX_ATTEMPTS = 5;
@@ -26,7 +27,7 @@ export async function GET(req: Request) {
     const { data: locked } = await db.from("notifications_outbox").update({ attempts: m.attempts + 1 })
       .eq("id", m.id).eq("attempts", m.attempts).eq("status", "pending").select("id");
     if (!locked?.length) { skipped++; continue; }
-    if (!m.to_address) {
+    if (!m.to_address || isPlaceholderEmail(m.to_address)) {
       await db.from("notifications_outbox").update({ status: "skipped", last_error: "sem e-mail" }).eq("id", m.id);
       skipped++; continue;
     }

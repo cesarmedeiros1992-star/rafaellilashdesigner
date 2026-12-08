@@ -1,6 +1,9 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { Badge, Card, SubscriberBadge, buttonClass } from "@/components/ui/kit";
+import { Alert, Badge, Card, SubscriberBadge, buttonClass } from "@/components/ui/kit";
+import { displayEmail, isPlaceholderEmail } from "@/lib/client-email";
+import { getSettings } from "@/lib/data";
+import { ClientEmailForm } from "./email-form";
 import { APPOINTMENT_STATUS, SUBSCRIPTION_STATUS } from "@/lib/status";
 import { brl, fmtDate, fmtDateTime, fmtIsoDate, fmtPhone } from "@/lib/format";
 import { waLink } from "@/lib/whatsapp";
@@ -12,8 +15,8 @@ const ANAM_LABELS: Record<string, string> = {
   eye_infection: "Conjuntivite/blefarite", pregnant_or_breastfeeding: "Gestante/amamentando", rubs_eyes: "Coça os olhos",
 };
 
-export default async function ClientePage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+export default async function ClientePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ nova?: string }> }) {
+  const [{ id }, { nova }, settings] = await Promise.all([params, searchParams, getSettings()]);
   const supabase = await createClient();
   const { data: c } = await supabase.from("profiles").select("*").eq("id", id).maybeSingle();
   if (!c) notFound();
@@ -27,19 +30,41 @@ export default async function ClientePage({ params }: { params: Promise<{ id: st
   const done = (appts ?? []).filter((a) => a.status === "done");
   const spent = done.reduce((s, a) => s + (a.paid_cents ?? 0), 0);
   const plan = sub?.plans as unknown as { name: string } | null;
+  const noEmail = isPlaceholderEmail(c.email);
+  const pendingConsent = !c.profile_completed_at;
+  const siteUrl = (settings.site_url || "").replace(/\/$/, "");
+  const invite = noEmail
+    ? `Oi, ${c.full_name?.split(" ")[0] ?? ""}! 💕 Para eu deixar sua ficha completa, me passa seu e-mail? Com ele você acompanha seus horários pelo site.`
+    : `Oi, ${c.full_name?.split(" ")[0] ?? ""}! 💕 Seu cadastro no meu site está pronto. Entre com o e-mail ${c.email} para confirmar seus dados e preencher a ficha de saúde (leva 2 minutinhos): ${siteUrl}/entrar`;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-3xl font-semibold">{c.full_name} {sub?.status === "active" && <SubscriberBadge />}</h1>
-          <p className="text-sm text-ink/60">{fmtPhone(c.whatsapp)} · {c.email} · aniversário {fmtIsoDate(c.birth_date)}</p>
+          <p className="text-sm text-ink/60">{fmtPhone(c.whatsapp)} · {displayEmail(c.email)}{c.birth_date && ` · aniversário ${fmtIsoDate(c.birth_date)}`}</p>
         </div>
         <div className="flex gap-2">
           <a href={waLink(c.whatsapp)} target="_blank" rel="noopener" className={buttonClass("secondary", "sm")}>WhatsApp</a>
           <a href={`/admin/agenda`} className={buttonClass("primary", "sm")}>Agendar</a>
         </div>
       </div>
+
+      {nova && <Alert tone="success">Cliente cadastrada! Agora você já pode agendar para ela pela Agenda.</Alert>}
+
+      {pendingConsent && (
+        <Card className="border-amber-200 bg-amber-50/60">
+          <h2 className="mb-1 text-lg font-semibold">Cadastro feito pelo painel · aceite pendente</h2>
+          <p className="mb-3 text-sm text-ink/75">
+            A política de privacidade e a ficha de saúde precisam ser aceitas pela própria cliente (LGPD).
+            {noEmail ? " Ela ainda não tem e-mail: peça o e-mail e salve abaixo para ela conseguir entrar no site." : " Envie o convite: ao entrar no site com o e-mail dela, o sistema pede o aceite e a anamnese."}
+          </p>
+          {noEmail && <div className="mb-3 max-w-md"><ClientEmailForm id={c.id} /></div>}
+          <a href={waLink(c.whatsapp, invite)} target="_blank" rel="noopener" className={buttonClass("secondary", "sm")}>
+            {noEmail ? "Pedir o e-mail pelo WhatsApp" : "Enviar convite pelo WhatsApp"}
+          </a>
+        </Card>
+      )}
 
       <div className="grid gap-3 sm:grid-cols-4">
         <Card className="p-4"><p className="text-xs text-ink/60">Atendimentos</p><p className="font-display text-3xl font-semibold">{done.length}</p></Card>

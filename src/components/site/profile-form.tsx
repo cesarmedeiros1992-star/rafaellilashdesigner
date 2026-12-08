@@ -7,10 +7,12 @@ import { maskDate, maskPhone } from "@/lib/format";
 import { Alert, Button, Checkbox, Field, Input } from "@/components/ui/kit";
 
 /** Cadastro rápido (4 campos + consentimentos). */
-export function ProfileForm({ defaultName = "", onDone }: { defaultName?: string; onDone: () => void }) {
+export function ProfileForm({ defaultName = "", defaultWhatsapp = "", defaultBirthDate = "", onDone }: {
+  defaultName?: string; defaultWhatsapp?: string; defaultBirthDate?: string; onDone: () => void;
+}) {
   const [fullName, setFullName] = useState(defaultName);
-  const [whatsapp, setWhatsapp] = useState("");
-  const [birthDate, setBirthDate] = useState("");
+  const [whatsapp, setWhatsapp] = useState(defaultWhatsapp);
+  const [birthDate, setBirthDate] = useState(defaultBirthDate);
   const [lgpd, setLgpd] = useState(false);
   const [marketing, setMarketing] = useState(true);
   const [error, setError] = useState<string | null>(null);

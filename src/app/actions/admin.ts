@@ -9,7 +9,9 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { fail, type ActionResult } from "@/lib/errors";
-import { localToUtcIso, parseBrl } from "@/lib/format";
+import { isValidMobile, localToUtcIso, parseBrDate, parseBrl, toE164 } from "@/lib/format";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { isPlaceholderEmail, placeholderEmail } from "@/lib/client-email";
 
 async function db() {
   await requireAdmin();
@@ -194,6 +196,88 @@ export async function updateClientAdmin(id: string, input: { tags: string[]; adm
   if (error) return fail(error);
   refresh(`/admin/clientes/${id}`);
   return { ok: true, message: "Ficha atualizada." };
+}
+
+const newClientSchema = z.object({
+  full_name: z.string().trim().min(3, "Informe o nome completo."),
+  whatsapp: z.string().refine(isValidMobile, "WhatsApp inválido. Use DDD + número, ex.: (41) 99999-9999."),
+  email: z.union([z.literal(""), z.string().trim().toLowerCase().email("E-mail inválido.")]),
+  birth_date: z.string().optional(),
+  admin_notes: z.string().max(2000).optional(),
+});
+
+export type NewClient = { id: string; full_name: string; whatsapp: string };
+
+/**
+ * Cadastro feito pela ADM (cliente que marca pelo WhatsApp, por exemplo).
+ * Cria a conta de acesso (sem enviar e-mail) e a ficha. O cadastro fica "a completar":
+ * no primeiro acesso ao site a própria cliente aceita a política de privacidade (LGPD),
+ * pois o consentimento precisa ser dela.
+ */
+export async function createClientAdmin(input: z.input<typeof newClientSchema>): Promise<ActionResult<NewClient>> {
+  const me = await requireAdmin();
+  const parsed = newClientSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Confira os campos." };
+  const v = parsed.data;
+  let birth: string | null = null;
+  if (v.birth_date?.trim()) {
+    birth = parseBrDate(v.birth_date);
+    if (!birth) return { ok: false, error: "Data de nascimento inválida (use dd/mm/aaaa)." };
+  }
+  const whatsapp = toE164(v.whatsapp);
+
+  let admin: ReturnType<typeof createAdminClient>;
+  try { admin = createAdminClient(); } catch {
+    return { ok: false, error: "Falta configurar a chave SUPABASE_SERVICE_ROLE_KEY na Vercel para cadastrar clientes pelo painel." };
+  }
+  // Evita duplicar: mesmo WhatsApp ou mesmo e-mail
+  const { data: dupPhone } = await admin.from("profiles").select("id, full_name").eq("whatsapp", whatsapp).is("deleted_at", null).limit(1).maybeSingle();
+  if (dupPhone) return { ok: false, error: `Já existe cliente com esse WhatsApp: ${dupPhone.full_name ?? "sem nome"}.` };
+  if (v.email) {
+    const { data: dupMail } = await admin.from("profiles").select("id, full_name").eq("email", v.email).limit(1).maybeSingle();
+    if (dupMail) return { ok: false, error: `Esse e-mail já está cadastrado (${dupMail.full_name ?? "cliente"}).` };
+  }
+
+  const { data: created, error } = await admin.auth.admin.createUser({
+    email: v.email || placeholderEmail(),
+    email_confirm: true, // não envia e-mail; ela entra depois pelo link/código normalmente
+    user_metadata: { full_name: v.full_name, whatsapp, created_by_admin: me.id },
+  });
+  if (error || !created.user) {
+    console.error("[nova cliente]", error?.message);
+    if (/invalid api key|jwt|unauthorized|not allowed/i.test(error?.message ?? "")) {
+      return { ok: false, error: "A chave SUPABASE_SERVICE_ROLE_KEY da Vercel está incorreta. Confira em Settings → Environment Variables." };
+    }
+    return { ok: false, error: /already|registered|exists/i.test(error?.message ?? "") ? "Esse e-mail já tem cadastro." : "Não foi possível cadastrar agora. Tente novamente." };
+  }
+  const id = created.user.id;
+  // A ficha é criada pelo trigger handle_new_user; completamos os demais dados
+  await admin.from("profiles").update({ full_name: v.full_name, whatsapp, birth_date: birth, admin_notes: v.admin_notes || null }).eq("id", id);
+  await admin.from("audit_log").insert({ actor_id: me.id, action: "CREATE_CLIENT", entity: "profiles", entity_id: id,
+    after: { full_name: v.full_name, whatsapp, email: v.email || null, birth_date: birth } });
+  refresh("/admin/clientes", "/admin/agenda");
+  return { ok: true, data: { id, full_name: v.full_name, whatsapp }, message: "Cliente cadastrada." };
+}
+
+/** Define/atualiza o e-mail de acesso de uma cliente cadastrada pela ADM. */
+export async function setClientEmail(id: string, rawEmail: string): Promise<ActionResult> {
+  const me = await requireAdmin();
+  const email = z.string().trim().toLowerCase().email().safeParse(rawEmail);
+  if (!email.success) return { ok: false, error: "E-mail inválido." };
+  let admin: ReturnType<typeof createAdminClient>;
+  try { admin = createAdminClient(); } catch { return { ok: false, error: "Falta configurar SUPABASE_SERVICE_ROLE_KEY na Vercel." }; }
+  const { data: current } = await admin.from("profiles").select("email, role").eq("id", id).single();
+  if (!current || current.role !== "client") return { ok: false, error: "Cliente não encontrada." };
+  // Só para fichas sem e-mail real ou ainda não acessadas: não sequestra conta de quem já usa o site
+  const { data: dup } = await admin.from("profiles").select("id").eq("email", email.data).neq("id", id).limit(1).maybeSingle();
+  if (dup) return { ok: false, error: "Esse e-mail já pertence a outra conta. Fale comigo para juntar as fichas." };
+  const { error } = await admin.auth.admin.updateUserById(id, { email: email.data, email_confirm: true });
+  if (error) return { ok: false, error: "Não foi possível atualizar o e-mail." };
+  await admin.from("profiles").update({ email: email.data }).eq("id", id);
+  await admin.from("audit_log").insert({ actor_id: me.id, action: "SET_CLIENT_EMAIL", entity: "profiles", entity_id: id,
+    before: { email: isPlaceholderEmail(current.email) ? null : current.email }, after: { email: email.data } });
+  refresh(`/admin/clientes/${id}`, "/admin/clientes");
+  return { ok: true, message: "E-mail salvo. Ela já pode entrar no site com ele." };
 }
 
 // ---------- Financeiro --------------------------------------------------------

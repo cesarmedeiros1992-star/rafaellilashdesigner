@@ -1,4 +1,5 @@
 "use client";
+import { NewClientForm } from "@/components/admin/new-client-form";
 import Link from "next/link";
 import clsx from "clsx";
 import { useRouter } from "next/navigation";
@@ -398,11 +399,14 @@ function NewAppointmentModal({ locations, services, clients, date, onClose, onDo
 }) {
   const [search, setSearch] = useState("");
   const [clientId, setClientId] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [extra, setExtra] = useState<{ id: string; full_name: string | null; whatsapp: string | null }[]>([]);
+  const allClients = [...extra, ...clients];
   const [v, setV] = useState({ locationId: locations[0]?.id ?? "", serviceId: services[0]?.id ?? "", date, time: "09:00", useCredit: true, notes: "" });
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const matches = search.length >= 2 ? clients.filter((c) => (c.full_name ?? "").toLowerCase().includes(search.toLowerCase()) || (c.whatsapp ?? "").includes(search.replace(/\D/g, "") || "#")).slice(0, 8) : [];
-  const chosen = clients.find((c) => c.id === clientId);
+  const matches = search.length >= 2 ? allClients.filter((c) => (c.full_name ?? "").toLowerCase().includes(search.toLowerCase()) || (c.whatsapp ?? "").includes(search.replace(/\D/g, "") || "#")).slice(0, 8) : [];
+  const chosen = allClients.find((c) => c.id === clientId);
   return (
     <Modal title="Novo agendamento" onClose={onClose}>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); start(async () => {
@@ -410,7 +414,7 @@ function NewAppointmentModal({ locations, services, clients, date, onClose, onDo
         const r = await createManualAppointment({ clientId, ...v });
         if (r.ok) onDone(r.message ?? "Criado."); else setError(r.error);
       }); }}>
-        <Field label="Cliente" htmlFor="na-client" hint="Busque pelo nome ou WhatsApp. Cliente nova? Ela se cadastra pelo link do site em 1 minuto.">
+        <Field label="Cliente" htmlFor="na-client" hint="Busque pelo nome ou WhatsApp. Cliente nova? Cadastre aqui mesmo.">
           {chosen ? (
             <div className="flex min-h-12 items-center justify-between rounded-xl border border-brand bg-white px-4">
               <span>{chosen.full_name}</span><button type="button" className="text-sm text-brand" onClick={() => setClientId("")}>Trocar</button>
@@ -423,6 +427,20 @@ function NewAppointmentModal({ locations, services, clients, date, onClose, onDo
                   {matches.map((c) => <li key={c.id}><button type="button" className="flex min-h-11 w-full items-center justify-between px-4 text-left text-sm hover:bg-nude" onClick={() => setClientId(c.id)}>
                     {c.full_name}<span className="text-ink/50">{fmtPhone(c.whatsapp)}</span></button></li>)}
                 </ul>
+              )}
+              {creating ? (
+                <div className="mt-2 rounded-2xl border border-brand/40 bg-nude/30 p-3">
+                  <div className="mb-2 flex items-center justify-between">
+                    <p className="text-sm font-semibold">Nova cliente</p>
+                    <button type="button" className="text-sm text-ink/60" onClick={() => setCreating(false)}>Cancelar</button>
+                  </div>
+                  <NewClientForm compact initialName={/\d/.test(search) ? "" : search}
+                    onCreated={(c) => { setExtra((x) => [c, ...x]); setClientId(c.id); setCreating(false); setSearch(""); }} />
+                </div>
+              ) : (
+                <button type="button" className="mt-2 text-sm font-medium text-brand" onClick={() => setCreating(true)}>
+                  + Cadastrar nova cliente{search.length >= 2 && !/\d/.test(search) ? ` “${search}”` : ""}
+                </button>
               )}
             </>
           )}
