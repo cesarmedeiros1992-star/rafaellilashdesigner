@@ -126,11 +126,14 @@ stub mínimo do Supabase (`supabase/tests/00_supabase_stub.sql`), as migrações
 
 1. Suba o repositório no GitHub e importe na Vercel (framework Next.js detectado).
 2. Cadastre as variáveis de ambiente de produção.
-3. Região: `gru1` (São Paulo), já definida em `vercel.json`. Crie o projeto Supabase também em São Paulo (`sa-east-1`).
-4. **Cron:** `vercel.json` agenda `/api/cron/dispatch` (envio da fila de e-mails) a cada 15 min,
-   o que **exige o plano Pro** da Vercel. No plano Hobby (1x/dia), use um agendador externo
-   gratuito (ex.: cron-job.org) chamando a URL com o header `Authorization: Bearer $CRON_SECRET`,
-   ou troque o horário para diário. A rotina diária roda no pg_cron; `/api/cron/daily` é a alternativa se ele não estiver disponível.
+3. **Região:** as funções do site devem ficar na mesma região do banco. O projeto atual do Supabase
+   está em `us-east-1`, então `vercel.json` usa `iad1` (Washington). Se o banco for recriado em
+   São Paulo (`sa-east-1`), troque para `gru1`.
+4. **Cron:** `vercel.json` agenda `/api/cron/dispatch` (envio da fila de e-mails) 1x por dia, às
+   08:00 de Brasília, o limite do plano Hobby. Para enviar lembretes ao longo do dia, use o plano Pro
+   (troque para `*/15 * * * *`) ou um agendador externo gratuito (ex.: cron-job.org) chamando
+   `https://SEU-DOMINIO/api/cron/dispatch` a cada 15 min com o header `Authorization: Bearer $CRON_SECRET`.
+   A rotina diária roda no pg_cron; `/api/cron/daily` é a alternativa se ele não estiver disponível.
 5. Aponte o domínio e atualize *Site URL* / *Redirect URLs* no Supabase.
 6. **Backup:** o plano Pro do Supabase faz backup diário. No plano gratuito, agende um
    `pg_dump` semanal (ex.: GitHub Action) para um armazenamento privado.
