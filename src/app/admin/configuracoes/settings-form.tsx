@@ -1,6 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
-import { saveSettings, uploadPublicAsset } from "@/app/actions/admin";
+import { saveSettings } from "@/app/actions/admin";
+import { ImageUpload } from "@/components/admin/image-upload";
 import { Alert, Button, Card, Checkbox, Field, Input, Textarea } from "@/components/ui/kit";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -20,11 +21,7 @@ export function SettingsForm({ s }: { s: any }) {
     for (const k of NUM) payload[k] = Number(v[k]) || 0;
     start(async () => { const r = await saveSettings(payload); setMsg({ ok: r.ok, text: r.ok ? r.message ?? "Salvo" : r.error }); });
   }
-  async function uploadLogo(file: File) {
-    const fd = new FormData(); fd.set("file", file); fd.set("folder", "brand");
-    const r = await uploadPublicAsset(fd);
-    if (r.ok && r.data) setV((x: any) => ({ ...x, logo_path: r.data!.path })); else if (!r.ok) setMsg({ ok: false, text: r.error });
-  }
+
 
   return (
     <div className="space-y-4">
@@ -40,9 +37,12 @@ export function SettingsForm({ s }: { s: any }) {
           <Field label="Chave Pix" htmlFor="pk"><Input id="pk" {...txt("pix_key")} /></Field>
           <Field label="Titular do Pix" htmlFor="ph"><Input id="ph" {...txt("pix_holder_name")} /></Field>
         </div>
-        <Field label="Logo" htmlFor="logo" hint={v.logo_path ? `Atual: ${v.logo_path}` : "PNG/SVG com fundo transparente"}>
-          <input id="logo" type="file" accept="image/png,image/svg+xml,image/webp,image/jpeg" onChange={(e) => e.target.files?.[0] && uploadLogo(e.target.files[0])} />
-        </Field>
+        <div>
+          <p className="mb-1.5 text-sm font-medium text-ink/80">Logo</p>
+          <ImageUpload folder="brand" maxSize={800} accept="image/png,image/svg+xml,image/webp,image/jpeg" value={v.logo_path ?? ""}
+            onChange={(p) => setV((x: any) => ({ ...x, logo_path: p || null }))}
+            hint="PNG ou SVG com fundo transparente. Depois clique em “Salvar configurações”." />
+        </div>
         <div>
           <p className="mb-1.5 text-sm font-medium text-ink/80">Paleta de cores</p>
           <div className="flex flex-wrap gap-4 text-sm">

@@ -340,19 +340,6 @@ export async function saveSettings(input: Record<string, unknown>): Promise<Acti
   return { ok: true, message: "Configurações salvas." };
 }
 
-export async function uploadPublicAsset(form: FormData): Promise<ActionResult<{ path: string }>> {
-  const supabase = await db();
-  const file = form.get("file");
-  if (!(file instanceof File) || !file.size) return { ok: false, error: "Selecione uma imagem." };
-  if (file.size > 5 * 1024 * 1024) return { ok: false, error: "Imagem acima de 5 MB." };
-  if (!/^image\/(jpeg|png|webp|svg\+xml)$/.test(file.type)) return { ok: false, error: "Formato não suportado." };
-  const ext = file.type.split("/")[1].replace("svg+xml", "svg").replace("jpeg", "jpg");
-  const path = `${String(form.get("folder") ?? "misc")}/${crypto.randomUUID()}.${ext}`;
-  const { error } = await supabase.storage.from("public-assets").upload(path, file, { contentType: file.type, upsert: false });
-  if (error) return { ok: false, error: "Falha no upload." };
-  return { ok: true, data: { path } };
-}
-
 // ---------- Detalhe do agendamento (painel lateral da agenda) -------------------
 export async function getAppointmentDetail(id: string) {
   const supabase = await db();

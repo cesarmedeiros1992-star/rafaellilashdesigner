@@ -2,7 +2,8 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { saveService, uploadPublicAsset } from "@/app/actions/admin";
+import { saveService } from "@/app/actions/admin";
+import { ImageUpload } from "@/components/admin/image-upload";
 import { Alert, Button, Card, Checkbox, Field, Input, Select, Textarea } from "@/components/ui/kit";
 
 export interface ServiceFormValue {
@@ -30,12 +31,6 @@ export function ServiceForm({ value, categories, locations }: {
   const [locs, setLocs] = useState<string[]>(value ? value.service_locations.map((l) => l.location_id) : locations.map((l) => l.id));
   const [tiers, setTiers] = useState((value?.service_price_tiers ?? []).sort((a, b) => a.max_days - b.max_days).map((t) => ({ max_days: String(t.max_days), price: money(t.price_cents) })));
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
-
-  async function upload(file: File) {
-    const fd = new FormData(); fd.set("file", file); fd.set("folder", "services");
-    const r = await uploadPublicAsset(fd);
-    if (r.ok && r.data) setF((x) => ({ ...x, photo_path: r.data!.path })); else if (!r.ok) setMsg({ ok: false, text: r.error });
-  }
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -100,8 +95,8 @@ export function ServiceForm({ value, categories, locations }: {
 
       <Card className="space-y-2">
         <h2 className="font-semibold">Foto</h2>
-        {f.photo_path && <p className="text-xs text-ink/60">Atual: {f.photo_path}</p>}
-        <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+        <ImageUpload folder="services" value={f.photo_path} onChange={(p) => { setF({ ...f, photo_path: p }); setMsg(null); }}
+          hint="A foto é reduzida automaticamente. Depois de escolher, clique em “Salvar serviço” para publicar." />
       </Card>
 
       {msg && <Alert tone={msg.ok ? "success" : "error"}>{msg.text}</Alert>}
